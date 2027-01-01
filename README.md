@@ -106,11 +106,34 @@ npm ci && npx playwright install chromium && npm test
 
 ## How it works
 
-- `src/pastebin.rs` is the app logic on top of the etebase API. Every paste is an item in the shared
-  collection.
-- `src/setup.rs` creates and shares that collection, and revokes access to it.
-- `src/xhr.rs` implements etebase's `ClientImplementation`. The library is blocking, so requests use
-  synchronous XHR, which is why everything runs in a web worker (`web/worker.js`).
-- `web/` is the user interface, in plain HTML, CSS and JavaScript.
+Nearly everything is Rust, compiled to two WebAssembly modules that exchange messages:
+
+- `crates/ui` is the user interface, built with [Leptos](https://leptos.dev/). It runs on the page's
+  main thread.
+- `crates/worker` runs etebase-rs in a web worker. The library is blocking, so on the main thread it
+  would freeze the page.
+- `crates/protocol` has the types of the messages between them.
+- `web/` has the HTML, the CSS and two small scripts that load the modules.
 - `vendor/remove_dir_all` replaces a dependency of etebase that does not compile to WebAssembly.
   etebase itself is the unmodified release from crates.io.
+
+### The user interface
+
+Good places to start reading, and the Leptos concepts they use:
+
+| File in `crates/ui/src` | What it shows |
+| --- | --- |
+| `login.rs` | A component with signals bound to input fields, and an `Action` for submitting |
+| `pastes.rs` | `LocalResource` for loading data, lists, and components with properties |
+| `components.rs` | Reusable components, and a generic one |
+| `session.rs` | State that all components share through a context |
+| `route.rs` | A signal that follows the URL, in place of `leptos_router` |
+| `backend.rs` | Turning the worker's messages into `async` calls |
+| `lib.rs` | How it all comes together |
+
+### The worker
+
+- `pastebin.rs` is the app logic on top of the etebase API. Every paste is an item in the shared
+  collection.
+- `setup.rs` creates and shares that collection, and revokes access to it.
+- `xhr.rs` implements etebase's `ClientImplementation` with synchronous XHR.

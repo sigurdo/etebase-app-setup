@@ -10,28 +10,13 @@ use etebase::{
     managers::ItemManager,
     Account, Client, Collection, FetchOptions, Item, ItemMetadata, PrefetchOption,
 };
-use serde::Serialize;
+use protocol::{Login, Paste, PasteSummary};
 
 use crate::xhr::XhrClient;
 
 /// Keeps the pastebin apart from everything else in an account, such as EteSync calendars.
 pub const COLLECTION_TYPE: &str = "test-etebase-rs.pastebin";
 pub const PAGE_SIZE: usize = 50;
-
-#[derive(Serialize)]
-pub struct PasteSummary {
-    uid: String,
-    title: String,
-    /// Milliseconds since the epoch
-    mtime: Option<i64>,
-}
-
-#[derive(Serialize)]
-pub struct Paste {
-    #[serde(flatten)]
-    summary: PasteSummary,
-    text: String,
-}
 
 pub struct Pastebin {
     account: Account,
@@ -58,8 +43,12 @@ impl Pastebin {
         })
     }
 
-    pub fn login(server_url: &str, username: &str, password: &str) -> Result<Self> {
-        Self::new(Account::login(client(server_url)?, username, password)?)
+    pub fn login(server_url: &str, login: &Login) -> Result<Self> {
+        Self::new(Account::login(
+            client(server_url)?,
+            &login.username,
+            &login.password,
+        )?)
     }
 
     /// Resumes a session from [`save`](Self::save)
@@ -133,7 +122,7 @@ impl Pastebin {
         self.remember(&item)
     }
 
-    pub fn remove(&mut self, uid: &str) -> Result<()> {
+    pub fn delete(&mut self, uid: &str) -> Result<()> {
         let mut item = self.recall(uid)?;
         item.delete()?;
         self.items.transaction(iter::once(&item), None)?;

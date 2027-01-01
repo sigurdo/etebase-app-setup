@@ -7,13 +7,9 @@ use etebase::{
     Account, Collection, CollectionAccessLevel, FetchOptions, ItemMetadata, IteratorListResponse,
     SignedInvitation,
 };
+use protocol::Login;
 
 use crate::pastebin::{client, collections, COLLECTION_TYPE, PAGE_SIZE};
-
-pub struct Login<'a> {
-    pub username: &'a str,
-    pub password: &'a str,
-}
 
 /// Gives the `app` account access to the pastebin of `owner`, and creates the pastebin if needed.
 /// Can safely be repeated, e.g. after it got interrupted.
@@ -28,7 +24,7 @@ pub fn share(
     with_account(server_url, app, |app_account| {
         progress("Logging in to the main account…");
         with_account(server_url, owner, |owner_account| {
-            share_between(owner_account, app_account, app.username, now, progress)
+            share_between(owner_account, app_account, &app.username, now, progress)
         })
     })
 }
@@ -142,15 +138,16 @@ fn with_account<T>(
     login: &Login,
     action: impl FnOnce(&Account) -> Result<T>,
 ) -> Result<T> {
-    let account = Account::login(client(server_url)?, login.username, login.password).map_err(
-        |err| match err {
-            // There are two logins on the page, so tell which one is wrong
-            Error::Unauthorized(reason) => {
-                Error::Unauthorized(format!("{}: {reason}", login.username))
+    let account =
+        Account::login(client(server_url)?, &login.username, &login.password).map_err(|err| {
+            match err {
+                // There are two logins on the page, so tell which one is wrong
+                Error::Unauthorized(reason) => {
+                    Error::Unauthorized(format!("{}: {reason}", login.username))
+                }
+                err => err,
             }
-            err => err,
-        },
-    )?;
+        })?;
     let result = action(&account);
     let logout = account.logout();
     let value = result?;

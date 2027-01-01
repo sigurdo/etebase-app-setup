@@ -1,31 +1,31 @@
-[package]
-name = "etebase-pastebin"
-description = "An end-to-end encrypted pastebin that tests etebase-rs in the browser"
-version = "0.1.0"
+[workspace]
+resolver = "2"
+members = ["crates/protocol", "crates/ui", "crates/worker"]
+
+[workspace.package]
+version = "0.2.0"
 edition = "2021"
 publish = false
 
-[lib]
-crate-type = ["cdylib"]
-
-[dependencies]
-# No default features: drops reqwest and OpenSSL and exposes `Client::new_with_impl`, so that
-# requests can go through the browser instead (see src/xhr.rs).
-etebase = { version = "0.7.0", default-features = false }
-# Only here to turn on the browser's crypto.getRandomValues() for etebase's own getrandom.
-getrandom = { version = "0.4", features = ["wasm_js"] }
+[workspace.dependencies]
 js-sys = "0.3"
+protocol = { path = "crates/protocol" }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 # scripts/build.sh installs the wasm-bindgen CLI at the version in Cargo.lock.
 wasm-bindgen = "0.2"
-web-sys = { version = "0.3", features = ["XmlHttpRequest", "XmlHttpRequestResponseType"] }
+web-sys = "0.3"
 
 [profile.release]
 # Not "s"/"z": Argon2id dominates the login time and needs the speed.
 opt-level = 3
 lto = true
 codegen-units = 1
+
+# For the user interface, which should rather load fast
+[profile.small]
+inherits = "release"
+opt-level = "z"
 
 [patch.crates-io]
 # The real crate does not compile for wasm32-unknown-unknown.

@@ -1,0 +1,6 @@
+[package]
+name = "remove_dir_all"
+description = "WebAssembly-compatible stand-in for the remove_dir_all crate"
+version = "0.8.4"
+edition = "2021"
+publish = false

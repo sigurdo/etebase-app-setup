@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <!-- Requests to the Etebase server come from the worker, which this policy does not cover. -->
+    <meta http-equiv="Content-Security-Policy"
+      content="default-src 'none'; script-src 'self'; worker-src 'self'; style-src 'self'; img-src data:; base-uri 'none'; form-action 'none'">
+    <meta name="referrer" content="no-referrer">
+    <title>Etebase Pastebin</title>
+    <link rel="icon" href="data:,">
+    <link rel="stylesheet" href="style.css">
+    <script type="module" src="main.js"></script>
+  </head>
+  <body>
+    <header>
+      <a class="brand" href="#/">Etebase Pastebin</a>
+      <nav id="nav" hidden>
+        <a class="button primary" href="#/new">New paste</a>
+        <button id="logout" type="button">Log out</button>
+      </nav>
+    </header>
+
+    <main>
+      <p id="status" role="status" hidden></p>
+      <p id="error" role="alert" hidden></p>
+
+      <section id="view-login" hidden>
+        <h1>Log in</h1>
+        <p>Pastes are encrypted in your browser. The server never sees your password or your text.</p>
+        <form id="login-form">
+          <label>Username <input name="username" autocomplete="username" autocapitalize="none" required></label>
+          <label>Password <input name="password" type="password" autocomplete="current-password" required></label>
+          <label class="check"><input name="create" type="checkbox"> Create a new account</label>
+          <label id="email-field" hidden>Email <input name="email" type="email" autocomplete="email"></label>
+          <label class="check"><input name="remember" type="checkbox"> Stay logged in when this tab reloads</label>
+          <details>
+            <summary>Server</summary>
+            <label>Server URL <input name="server" type="url" required></label>
+          </details>
+          <button class="primary">Log in</button>
+        </form>
+      </section>
+
+      <section id="view-list" hidden>
+        <div id="invitations" hidden>
+          <h2>Invitations</h2>
+          <p>Ask the sender to confirm their fingerprint before you accept. Invitations from other apps that use this account, such as EteSync, show up here too.</p>
+          <ul id="invitation-list"></ul>
+        </div>
+        <h1>Your pastes</h1>
+        <p id="empty" hidden>Nothing here yet. <a href="#/new">Create your first paste.</a></p>
+        <ul id="paste-list"></ul>
+        <details>
+          <summary>Your fingerprint</summary>
+          <p>People who share pastes with you can compare this with what they see.</p>
+          <pre id="own-fingerprint" class="fingerprint"></pre>
+        </details>
+      </section>
+
+      <section id="view-edit" hidden>
+        <h1 id="edit-heading"></h1>
+        <form id="edit-form">
+          <label>Title <input name="title" autocomplete="off" placeholder="Untitled"></label>
+          <label>Text <textarea name="text" rows="20" spellcheck="false" required></textarea></label>
+          <div class="actions">
+            <button class="primary">Save</button>
+            <a class="button" id="edit-cancel">Cancel</a>
+          </div>
+        </form>
+      </section>
+
+      <section id="view-paste" hidden>
+        <h1 id="paste-title"></h1>
+        <p id="paste-info" class="muted"></p>
+        <div class="actions">
+          <button id="copy-text" type="button">Copy text</button>
+          <button id="copy-link" type="button">Copy link</button>
+          <a id="edit" class="button">Edit</a>
+          <button id="remove" type="button" class="danger"></button>
+        </div>
+        <pre id="paste-text"></pre>
+        <form id="share-form">
+          <h2>Share</h2>
+          <p>Gives another user on this server read access, once they accept. The link only works for people with access.</p>
+          <label>Username <input name="username" autocomplete="off" autocapitalize="none" required></label>
+          <div id="share-confirm" hidden>
+            <p>Ask them to confirm that this is their fingerprint:</p>
+            <pre id="share-fingerprint" class="fingerprint"></pre>
+          </div>
+          <button id="share-button"></button>
+        </form>
+      </section>
+    </main>
+  </body>
+</html>

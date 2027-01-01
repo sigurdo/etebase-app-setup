@@ -1,0 +1,5 @@
+/target
+/dist
+/.etebase-server
+node_modules/
+test-results/

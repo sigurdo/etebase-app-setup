@@ -25,7 +25,6 @@ header { display: flex; flex-wrap: wrap; gap: .5rem; justify-content: space-betw
 nav, .actions { display: flex; flex-wrap: wrap; gap: .5rem; }
 
 h1 { font-size: 1.5rem; margin: .5rem 0; overflow-wrap: anywhere; }
-h2 { font-size: 1.125rem; margin: 1.5rem 0 .5rem; }
 a { color: var(--accent); }
 .brand { color: inherit; font-weight: 600; text-decoration: none; }
 .muted { color: var(--muted); }
@@ -46,10 +45,12 @@ button:disabled { opacity: .55; cursor: default; }
 :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 
 form { display: grid; gap: 1rem; justify-items: start; }
-form h2, form p { margin-bottom: 0; }
+form h1, form p { margin: 0; }
 label { display: grid; gap: .25rem; width: 100%; }
 label.check { display: flex; gap: .5rem; align-items: center; }
-#login-form, #share-form { max-width: 26rem; }
+#login-form, #share-form, #revoke-form { max-width: 26rem; }
+#share-form, #revoke-form { margin: 2.5rem 0; }
+fieldset { display: grid; gap: 1rem; width: 100%; margin: 0; padding: 1rem; border: 1px solid var(--border); border-radius: .375rem; }
 details { width: 100%; margin-top: .5rem; }
 
 input:not([type=checkbox]), textarea {
@@ -72,7 +73,6 @@ pre {
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
-.fingerprint { width: fit-content; max-width: 100%; }
 
 ul { list-style: none; margin: 0; padding: 0; }
 li { padding: .75rem 0; border-bottom: 1px solid var(--border); overflow-wrap: anywhere; }

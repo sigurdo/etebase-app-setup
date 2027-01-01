@@ -4,37 +4,58 @@ An end-to-end encrypted pastebin that tests [etebase-rs](https://github.com/etes
 the browser. It is a static site for GitHub Pages: the `etebase` crate runs as WebAssembly and talks
 directly to an Etebase server.
 
-- Create, edit, list and delete pastes.
-- Share a paste read-only with another user on the same server.
-- Link to a paste. Links only work for people with access: Etebase has no anonymous access, so there
-  are no public pastes.
+All pastes live in one encrypted collection, which belongs to your main Etebase account. The app logs
+in with a separate *pastebin account* that only has access to that collection, so it never sees your
+main password or your other data. Links to pastes only work after logging in: Etebase has no
+anonymous access, so there are no public pastes.
+
+## Setup
+
+Etebase has no API tokens that are limited to one collection. The separate account takes their place.
+
+1. Create the pastebin account. With EteSync, an "Associate" account should do: get the invitation
+   link from your [EteSync dashboard](https://www.etesync.com/) and sign up with it. Use a new, strong
+   password.
+2. Open `setup/` below the address of the site, e.g. `https://<user>.github.io/<repository>/setup/`.
+   The app does not link to it. Enter both logins under "Create and share". This creates the
+   collection, shares it with the pastebin account and tests that the account can write to it.
+3. Log in to the app with the pastebin account.
+
+To take the access away again, use "Revoke access" on the same page. The pastes stay in your main
+account, and you can share them with another account. Revoking relies on the server to refuse
+access: it does not change the encryption key, and cannot take back what was already read.
+
+### Running the setup page on your own computer
+
+The setup page needs the password of your main account, which protects everything in it. Typing that
+into a website means trusting whatever the site serves at that moment. To avoid that, check out the
+code, review it, build it as described under [Development](#development), and open
+<http://localhost:4173/setup/> instead. It does exactly the same.
+
+If you use the hosted page, open it in a private window, which keeps out most browser extensions, and
+protect your GitHub account and domain with two-factor authentication. The unlinked address is not a
+protection, as this repository is public.
 
 ## Secrets
 
-**GitHub needs no secrets.** Do not add your Etebase password to the repository or to GitHub
-Actions. Everything that ends up in a GitHub Pages site is public.
+**GitHub needs no secrets.** Do not add Etebase passwords to the repository or to GitHub Actions.
+Everything that ends up in a GitHub Pages site is public.
 
 | What | Secret? | Where it goes | What it is for |
 | --- | --- | --- | --- |
-| Etebase username and password | **Yes** | Typed into the login form by each user. Keep it in a password manager. | Derives the encryption keys and logs in. The password never leaves the browser. |
-| Saved session (encryption keys and login token) | **Yes** | Created by the app. In memory, or in the tab's `sessionStorage` if "Stay logged in" is checked. | Avoids asking for the password again. **Gives full access to the account.** "Log out" deletes it and revokes the token. |
-| `ETEBASE_SERVER_URL` | No | Optional GitHub repository *variable*: Settings → Secrets and variables → Actions → Variables | Changes the server that the login form suggests. |
-| `GITHUB_TOKEN` and the Pages OIDC token | Yes | Created by GitHub for each workflow run. Nothing to set up. | Lets the workflow deploy to GitHub Pages. |
+| Main Etebase username and password | **Yes** | Only the setup page, for sharing and revoking. Never the app itself. | Owns the pastebin. **Gives access to everything in the account**, such as EteSync calendars and contacts. Not stored; the setup page logs out when it is done. |
+| Pastebin account username and password | **Yes** | The setup page once, then the app's login form | Reads, changes and deletes pastes, and nothing in your main account |
+| Saved session (encryption keys and login token) | **Yes** | Created by the app. In memory, or in the tab's `sessionStorage` if "Stay logged in" is checked. | Avoids asking for the password again. Gives full access to the pastebin account. "Log out" deletes it and revokes the token. |
+| `ETEBASE_SERVER_URL` | No | Optional GitHub repository *variable*: Settings → Secrets and variables → Actions → Variables | Changes the server that the forms suggest |
+| `GITHUB_TOKEN` and the Pages OIDC token | Yes | Created by GitHub for each workflow run. Nothing to set up. | Lets the workflow deploy to GitHub Pages |
 | Test accounts and the test server's key | No | Generated for each test run, which uses its own local server | End-to-end tests. They never touch the hosted service. |
 
-### Before you log in with your main account
+Passwords never leave the browser: they are used there to derive the encryption keys.
 
-An Etebase login always covers the whole account. With an EteSync account, that includes your
-calendars, contacts and tasks. This app only touches pastes, but whoever can change the code of the
-site could steal the password from the login form. A separate account limits that risk; "Create a new
-account" in the login form makes one on the selected server, subject to that server's trial and
-pricing.
+All GitHub Pages sites on one domain share an origin, so your other sites there can read a saved
+session while the tab is open. That is why it is off by default.
 
-All GitHub Pages sites of one GitHub user share an origin (`https://<user>.github.io`), so your other
-sites there can read a saved session while the tab is open. That is why it is off by default.
-
-Deleting a paste removes it for everyone it was shared with, but the server may keep earlier
-revisions in encrypted form.
+Deleting a paste hides it, but the server may keep earlier revisions in encrypted form.
 
 ## Which server to use
 
@@ -45,7 +66,7 @@ revisions in encrypted form.
 | Self-hosted | The URL of your server |
 
 If login says "User not found" although the username is right, the server URL is probably the wrong
-one. It is under "Server" in the login form.
+one. It is under "Server" in each form.
 
 ## Deploying
 
@@ -85,8 +106,9 @@ npm ci && npx playwright install chromium && npm test
 
 ## How it works
 
-- `src/pastebin.rs` is the app logic on top of the etebase API. Every paste is an Etebase collection,
-  because collections are what Etebase can share.
+- `src/pastebin.rs` is the app logic on top of the etebase API. Every paste is an item in the shared
+  collection.
+- `src/setup.rs` creates and shares that collection, and revokes access to it.
 - `src/xhr.rs` implements etebase's `ClientImplementation`. The library is blocking, so requests use
   synchronous XHR, which is why everything runs in a web worker (`web/worker.js`).
 - `web/` is the user interface, in plain HTML, CSS and JavaScript.

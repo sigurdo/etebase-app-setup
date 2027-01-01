@@ -27,12 +27,10 @@
 
       <section id="view-login" hidden>
         <h1>Log in</h1>
-        <p>Pastes are encrypted in your browser. The server never sees your password or your text.</p>
+        <p>Use your pastebin account, not your main Etebase account. Pastes are encrypted in your browser: the server never sees your password or your text.</p>
         <form id="login-form">
           <label>Username <input name="username" autocomplete="username" autocapitalize="none" required></label>
           <label>Password <input name="password" type="password" autocomplete="current-password" required></label>
-          <label class="check"><input name="create" type="checkbox"> Create a new account</label>
-          <label id="email-field" hidden>Email <input name="email" type="email" autocomplete="email"></label>
           <label class="check"><input name="remember" type="checkbox"> Stay logged in when this tab reloads</label>
           <details>
             <summary>Server</summary>
@@ -43,19 +41,9 @@
       </section>
 
       <section id="view-list" hidden>
-        <div id="invitations" hidden>
-          <h2>Invitations</h2>
-          <p>Ask the sender to confirm their fingerprint before you accept. Invitations from other apps that use this account, such as EteSync, show up here too.</p>
-          <ul id="invitation-list"></ul>
-        </div>
         <h1>Your pastes</h1>
         <p id="empty" hidden>Nothing here yet. <a href="#/new">Create your first paste.</a></p>
         <ul id="paste-list"></ul>
-        <details>
-          <summary>Your fingerprint</summary>
-          <p>People who share pastes with you can compare this with what they see.</p>
-          <pre id="own-fingerprint" class="fingerprint"></pre>
-        </details>
       </section>
 
       <section id="view-edit" hidden>
@@ -77,19 +65,9 @@
           <button id="copy-text" type="button">Copy text</button>
           <button id="copy-link" type="button">Copy link</button>
           <a id="edit" class="button">Edit</a>
-          <button id="remove" type="button" class="danger"></button>
+          <button id="remove" type="button" class="danger">Delete</button>
         </div>
         <pre id="paste-text"></pre>
-        <form id="share-form">
-          <h2>Share</h2>
-          <p>Gives another user on this server read access, once they accept. The link only works for people with access.</p>
-          <label>Username <input name="username" autocomplete="off" autocapitalize="none" required></label>
-          <div id="share-confirm" hidden>
-            <p>Ask them to confirm that this is their fingerprint:</p>
-            <pre id="share-fingerprint" class="fingerprint"></pre>
-          </div>
-          <button id="share-button"></button>
-        </form>
       </section>
     </main>
   </body>

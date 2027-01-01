@@ -1,11 +1,13 @@
 //! JavaScript bindings for the pastebin. Must be used from a web worker, see [`xhr`].
 
 mod pastebin;
+mod setup;
 mod xhr;
 
 use etebase::error::Error;
 use pastebin::Pastebin;
 use serde::Serialize;
+use setup::Login;
 use wasm_bindgen::prelude::*;
 
 type JsResult<T> = Result<T, JsValue>;
@@ -33,18 +35,19 @@ fn now() -> i64 {
     js_sys::Date::now() as i64
 }
 
+/// Wraps a JavaScript callback that takes a message. Errors in it are ignored.
+fn reporter(callback: &js_sys::Function) -> impl Fn(&str) + '_ {
+    |message| {
+        let _ = callback.call1(&JsValue::NULL, &message.into());
+    }
+}
+
 /// A logged in account. Methods that return structured data return it as JSON.
 #[wasm_bindgen]
 pub struct Session(Pastebin);
 
 #[wasm_bindgen]
 impl Session {
-    pub fn signup(server: &str, username: &str, email: &str, password: &str) -> JsResult<Session> {
-        Pastebin::signup(server, username, email, password)
-            .map(Session)
-            .map_err(js_error)
-    }
-
     pub fn login(server: &str, username: &str, password: &str) -> JsResult<Session> {
         Pastebin::login(server, username, password)
             .map(Session)
@@ -71,7 +74,7 @@ impl Session {
         json(&self.0.open(uid).map_err(js_error)?)
     }
 
-    pub fn create(&mut self, title: &str, text: &str) -> JsResult<String> {
+    pub fn create(&self, title: &str, text: &str) -> JsResult<String> {
         self.0.create(title, text, now()).map_err(js_error)
     }
 
@@ -82,27 +85,41 @@ impl Session {
     pub fn remove(&mut self, uid: &str) -> JsResult<()> {
         self.0.remove(uid).map_err(js_error)
     }
+}
 
-    #[wasm_bindgen(js_name = ownFingerprint)]
-    pub fn own_fingerprint(&self) -> JsResult<String> {
-        self.0.own_fingerprint().map_err(js_error)
-    }
+/// See [`setup::share`]
+#[wasm_bindgen(js_name = sharePastebin)]
+pub fn share_pastebin(
+    server: &str,
+    owner_username: &str,
+    owner_password: &str,
+    app_username: &str,
+    app_password: &str,
+    progress: &js_sys::Function,
+) -> JsResult<()> {
+    let owner = Login {
+        username: owner_username,
+        password: owner_password,
+    };
+    let app = Login {
+        username: app_username,
+        password: app_password,
+    };
+    setup::share(server, &owner, &app, now(), &reporter(progress)).map_err(js_error)
+}
 
-    #[wasm_bindgen(js_name = userFingerprint)]
-    pub fn user_fingerprint(&self, username: &str) -> JsResult<String> {
-        self.0.user_fingerprint(username).map_err(js_error)
-    }
-
-    pub fn share(&self, uid: &str, username: &str, fingerprint: &str) -> JsResult<()> {
-        self.0.share(uid, username, fingerprint).map_err(js_error)
-    }
-
-    pub fn invitations(&mut self) -> JsResult<String> {
-        json(&self.0.invitations().map_err(js_error)?)
-    }
-
-    #[wasm_bindgen(js_name = answerInvitation)]
-    pub fn answer_invitation(&self, uid: &str, accept: bool) -> JsResult<()> {
-        self.0.answer_invitation(uid, accept).map_err(js_error)
-    }
+/// See [`setup::revoke`]
+#[wasm_bindgen(js_name = revokePastebin)]
+pub fn revoke_pastebin(
+    server: &str,
+    owner_username: &str,
+    owner_password: &str,
+    app_username: &str,
+    progress: &js_sys::Function,
+) -> JsResult<()> {
+    let owner = Login {
+        username: owner_username,
+        password: owner_password,
+    };
+    setup::revoke(server, &owner, app_username, &reporter(progress)).map_err(js_error)
 }

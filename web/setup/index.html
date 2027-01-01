@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <!-- Requests to the Etebase server come from the worker, which this policy does not cover. -->
+    <meta http-equiv="Content-Security-Policy"
+      content="default-src 'none'; script-src 'self'; worker-src 'self'; style-src 'self'; img-src data:; base-uri 'none'; form-action 'none'">
+    <meta name="referrer" content="no-referrer">
+    <meta name="robots" content="noindex">
+    <title>Etebase Pastebin setup</title>
+    <link rel="icon" href="data:,">
+    <link rel="stylesheet" href="../style.css">
+    <script type="module" src="setup.js"></script>
+  </head>
+  <body>
+    <header>
+      <span class="brand">Etebase Pastebin setup</span>
+    </header>
+
+    <main>
+      <p id="status" role="status" hidden></p>
+      <p id="error" role="alert" hidden></p>
+
+      <p>This page asks for the password of your main account, which protects everything in it. Use a private window, or run the page on your own computer as described in the README. Nothing you enter is stored.</p>
+
+      <form id="share-form">
+        <h1>Create and share</h1>
+        <p>Creates a pastebin in your main account, unless it already has one, and gives the pastebin account access to it.</p>
+        <fieldset>
+          <legend>Main account</legend>
+          <label>Username <input name="owner" autocomplete="off" autocapitalize="none" required></label>
+          <label>Password <input name="ownerPassword" type="password" autocomplete="off" required></label>
+        </fieldset>
+        <fieldset>
+          <legend>Pastebin account</legend>
+          <label>Username <input name="app" autocomplete="off" autocapitalize="none" required></label>
+          <label>Password <input name="appPassword" type="password" autocomplete="off" required></label>
+        </fieldset>
+        <details>
+          <summary>Server</summary>
+          <label>Server URL <input name="server" type="url" required></label>
+        </details>
+        <button class="primary">Create and share</button>
+      </form>
+
+      <form id="revoke-form">
+        <h1>Revoke access</h1>
+        <p>Removes the pastebin account from the pastebin. The pastes stay in your main account, and you can share them with another account afterwards.</p>
+        <fieldset>
+          <legend>Main account</legend>
+          <label>Username <input name="owner" autocomplete="off" autocapitalize="none" required></label>
+          <label>Password <input name="ownerPassword" type="password" autocomplete="off" required></label>
+        </fieldset>
+        <label>Pastebin account to remove <input name="app" autocomplete="off" autocapitalize="none" required></label>
+        <details>
+          <summary>Server</summary>
+          <label>Server URL <input name="server" type="url" required></label>
+        </details>
+        <button class="danger">Revoke access</button>
+      </form>
+    </main>
+  </body>
+</html>

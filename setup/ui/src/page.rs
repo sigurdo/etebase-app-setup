@@ -27,7 +27,7 @@ pub fn SetupPage() -> impl IntoView {
                 "It asks for the password of your main account, which protects everything in it. Use a private window, or run the page on your own computer as described in the README. Nothing you enter is stored."
             </p>
             <p>
-                "To try it out, use the collection type " <code>"test-etebase-rs.pastebin"</code>
+                "To try it out, use the collection type " <code>"etebase-app-setup.pastebin"</code>
                 " and then log in to the " <a href="demo/">"pastebin demo"</a> "."
             </p>
             <ShareForm />

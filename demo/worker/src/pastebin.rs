@@ -15,7 +15,7 @@ use shared_protocol::Login;
 use shared_worker::account::{client, collections, PAGE_SIZE};
 
 /// Has to be entered on the setup page, which mentions it, as does the README
-const COLLECTION_TYPE: &str = "test-etebase-rs.pastebin";
+const COLLECTION_TYPE: &str = "etebase-app-setup.pastebin";
 
 pub struct Pastebin {
     account: Account,

@@ -23,7 +23,7 @@ browser as WebAssembly and talks directly to the Etebase server.
    your [EteSync dashboard](https://www.etesync.com/) and sign up with it. Use a new, strong password,
    and a separate account for each app.
 2. On the setup page, fill in "Create and share" with both logins and:
-   - Collection type: the one that the app looks for. For the demo that is `test-etebase-rs.pastebin`.
+   - Collection type: the one that the app looks for. For the demo that is `etebase-app-setup.pastebin`.
    - Collection name: anything, e.g. `Pastebin`.
 
    This creates the collection, shares it with the app account and tests that the account can write to

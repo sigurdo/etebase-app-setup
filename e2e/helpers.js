@@ -5,7 +5,7 @@ import { expect } from "@playwright/test";
 export const SERVER = "http://localhost:3735/";
 export const OWNER_PASSWORD = "correct horse battery staple";
 export const APP_PASSWORD = "a different password";
-export const TYPE = "test-etebase-rs.pastebin";
+export const TYPE = "etebase-app-setup.pastebin";
 
 /**
  * Creates accounts on the server, without going through Etebase's signup. Like accounts from a

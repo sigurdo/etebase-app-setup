@@ -10,7 +10,7 @@ use crate::route::Route;
 
 /// `sessionStorage`, as it is gone when the tab closes. The saved session contains the account's
 /// encryption keys, and all GitHub Pages sites on one domain share their storage.
-const STORAGE_KEY: &str = "etebase-pastebin.session";
+const STORAGE_KEY: &str = "etebase-app-setup.pastebin.session";
 
 #[derive(Clone, Copy, PartialEq)]
 pub enum State {

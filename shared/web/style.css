@@ -1,0 +1,62 @@
+:root {
+  color-scheme: light dark;
+  --bg: light-dark(#fafaf8, #17181a);
+  --surface: light-dark(#fff, #202225);
+  --text: light-dark(#1d1f22, #e8e8e6);
+  --muted: light-dark(#5f646b, #a0a5ad);
+  --border: light-dark(#d5d7da, #3b3f45);
+  --accent: light-dark(#1f5fbf, #8ab4f8);
+  --on-accent: light-dark(#fff, #10233f);
+  --danger: light-dark(#b3261e, #f2a29c);
+}
+
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+  font: 1rem/1.5 system-ui, sans-serif;
+}
+
+header, main { max-width: 52rem; margin: 0 auto; padding: 1rem; }
+header { display: flex; flex-wrap: wrap; gap: .5rem; justify-content: space-between; align-items: center; }
+nav, .actions { display: flex; flex-wrap: wrap; gap: .5rem; }
+
+h1 { font-size: 1.5rem; margin: .5rem 0; overflow-wrap: anywhere; }
+a { color: var(--accent); }
+.brand { color: inherit; font-weight: 600; text-decoration: none; }
+.muted { color: var(--muted); }
+
+button, .button {
+  padding: .4rem .9rem;
+  border: 1px solid var(--border);
+  border-radius: .375rem;
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  text-decoration: none;
+  cursor: pointer;
+}
+button:disabled { opacity: .55; cursor: default; }
+.primary { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+.danger { color: var(--danger); }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+form { display: grid; gap: 1rem; justify-items: start; }
+form h1, form p { margin: 0; }
+label { display: grid; gap: .25rem; width: 100%; }
+fieldset { display: grid; gap: 1rem; width: 100%; margin: 0; padding: 1rem; border: 1px solid var(--border); border-radius: .375rem; }
+details { width: 100%; margin-top: .5rem; }
+
+input:not([type=checkbox]), textarea {
+  width: 100%;
+  padding: .5rem;
+  border: 1px solid var(--border);
+  border-radius: .375rem;
+  background: var(--surface);
+  color: inherit;
+  font: inherit;
+}
+[role=status] { color: var(--muted); }
+[role=alert] { padding: .5rem .75rem; border: 1px solid var(--danger); border-radius: .375rem; color: var(--danger); }

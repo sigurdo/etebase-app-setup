@@ -1,0 +1,16 @@
+[package]
+name = "setup-worker"
+description = "The part of the setup page that uses etebase-rs"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+
+[lib]
+crate-type = ["cdylib"]
+
+[dependencies]
+setup-protocol = { path = "../protocol" }
+etebase.workspace = true
+shared-protocol.workspace = true
+shared-worker.workspace = true
+wasm-bindgen.workspace = true

@@ -1,0 +1,10 @@
+[package]
+name = "demo-protocol"
+description = "What the user interface of the pastebin demo can ask its worker for"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+
+[dependencies]
+serde.workspace = true
+shared-protocol.workspace = true

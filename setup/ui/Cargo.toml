@@ -1,0 +1,17 @@
+[package]
+name = "setup-ui"
+description = "The user interface of the setup page"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+
+[lib]
+crate-type = ["cdylib"]
+
+[dependencies]
+console_error_panic_hook = "0.1"
+leptos.workspace = true
+setup-protocol = { path = "../protocol" }
+shared-protocol.workspace = true
+shared-ui.workspace = true
+wasm-bindgen.workspace = true

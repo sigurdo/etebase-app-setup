@@ -1,6 +1,17 @@
 [workspace]
 resolver = "2"
-members = ["crates/protocol", "crates/ui", "crates/worker"]
+# setup and demo are separate apps: neither may depend on the other, only on shared
+members = [
+  "demo/protocol",
+  "demo/ui",
+  "demo/worker",
+  "setup/protocol",
+  "setup/ui",
+  "setup/worker",
+  "shared/protocol",
+  "shared/ui",
+  "shared/worker",
+]
 
 [workspace.package]
 version = "0.2.0"
@@ -8,10 +19,16 @@ edition = "2021"
 publish = false
 
 [workspace.dependencies]
+# No default features: drops reqwest and OpenSSL and exposes `Client::new_with_impl`, so that
+# requests can go through the browser instead (see shared/worker/src/xhr.rs).
+etebase = { version = "0.7.0", default-features = false }
 js-sys = "0.3"
-protocol = { path = "crates/protocol" }
+leptos = { version = "0.8", features = ["csr"] }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
+shared-protocol = { path = "shared/protocol" }
+shared-ui = { path = "shared/ui" }
+shared-worker = { path = "shared/worker" }
 # scripts/build.sh installs the wasm-bindgen CLI at the version in Cargo.lock.
 wasm-bindgen = "0.2"
 web-sys = "0.3"

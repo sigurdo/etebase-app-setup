@@ -60,7 +60,7 @@ The account is what limits the access, not the type: apps that share an account 
 data. Etebase cannot list collections without knowing their type, so users need to remember the type to
 revoke access.
 
-The demo does all of this in `crates/worker/src/pastebin.rs`.
+The demo does all of this in `demo/worker/src/pastebin.rs`.
 
 ## The pastebin demo
 
@@ -136,36 +136,50 @@ npm ci && npx playwright install chromium && npm test
 
 ## How it works
 
-Nearly everything is Rust, compiled to two WebAssembly modules that exchange messages:
+The setup page and the demo are separate apps. Each is built and loaded on its own, so the page that
+asks for your main password contains no code of the demo. Neither depends on the other; they only have
+`shared/` in common, which has no app logic.
 
-- `crates/ui` is the user interface, built with [Leptos](https://leptos.dev/). It runs on the page's
-  main thread.
-- `crates/worker` runs etebase-rs in a web worker. The library is blocking, so on the main thread it
-  would freeze the page.
-- `crates/protocol` has the types of the messages between them.
-- `web/` has the HTML, the CSS and two small scripts that load the modules.
-- `vendor/remove_dir_all` replaces a dependency of etebase that does not compile to WebAssembly.
-  etebase itself is the unmodified release from crates.io.
-
-Both pages use the same modules:
-
-| Where | What it does |
+| Directory | What is in it |
 | --- | --- |
-| `crates/ui/src/setup.rs` | The setup page |
-| `crates/ui/src/demo/` | The pages of the demo |
-| `crates/worker/src/setup.rs` | Creates and shares collections, and revokes access to them |
-| `crates/worker/src/pastebin.rs` | Lists, reads, writes and deletes pastes |
-| `crates/worker/src/xhr.rs` | Implements etebase's `ClientImplementation` with synchronous XHR |
+| `setup/` | The setup page |
+| `demo/` | The pastebin demo |
+| `shared/` | The connection between interface and worker, HTTP requests for etebase-rs, form fields and styles |
+| `e2e/` | End-to-end tests of both, and of how they work together |
+| `vendor/remove_dir_all` | Replaces a dependency of etebase that does not compile to WebAssembly. etebase itself is the unmodified release from crates.io. |
+
+Nearly everything is Rust. Each app has three crates, two of which become WebAssembly modules that
+exchange messages:
+
+- `ui` is the user interface, built with [Leptos](https://leptos.dev/). It runs on the page's main
+  thread.
+- `worker` runs etebase-rs in a web worker. The library is blocking, so on the main thread it would
+  freeze the page.
+- `protocol` has the types of the requests and responses.
+
+To remove the demo, delete `demo/` and `e2e/demo.spec.js`, and the mentions of it in `Cargo.toml`,
+`scripts/build.sh`, `setup/ui/src/page.rs` and the other tests.
+
+Both apps are on the same domain, so the browser does not isolate them from each other. The separation
+keeps the code of the setup page small and easy to review; it does not protect against a malicious demo.
+
+### Where to find what
+
+| File | What it does |
+| --- | --- |
+| `setup/worker/src/setup.rs` | Creates and shares collections, and revokes access to them |
+| `demo/worker/src/pastebin.rs` | Lists, reads, writes and deletes pastes |
+| `shared/worker/src/xhr.rs` | Implements etebase's `ClientImplementation` with synchronous XHR |
 
 ### Learning Leptos from this
 
-Good places to start reading in `crates/ui/src`, and the concepts they use:
+Good places to start reading, and the concepts they use:
 
 | File | What it shows |
 | --- | --- |
-| `demo/login.rs` | A component with signals bound to input fields, and an `Action` for submitting |
-| `demo/pastes.rs` | `LocalResource` for loading data, lists, and components with properties |
-| `demo/session.rs` | State that all components share through a context |
-| `demo/route.rs` | A signal that follows the URL, in place of `leptos_router` |
-| `components.rs` | Reusable components, and a generic one |
-| `backend.rs` | Turning the worker's messages into `async` calls |
+| `demo/ui/src/login.rs` | A component with signals bound to input fields, and an `Action` for submitting |
+| `demo/ui/src/pastes.rs` | `LocalResource` for loading data, lists, and components with properties |
+| `demo/ui/src/session.rs` | State that all components share through a context |
+| `demo/ui/src/route.rs` | A signal that follows the URL, in place of `leptos_router` |
+| `shared/ui/src/components.rs` | Reusable components, and a generic one |
+| `shared/ui/src/backend.rs` | Turning the worker's messages into `async` calls |

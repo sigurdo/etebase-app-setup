@@ -1,0 +1,20 @@
+[package]
+name = "demo-ui"
+description = "The user interface of the pastebin demo"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+
+[lib]
+crate-type = ["cdylib"]
+
+[dependencies]
+console_error_panic_hook = "0.1"
+demo-protocol = { path = "../protocol" }
+js-sys.workspace = true
+leptos.workspace = true
+shared-protocol.workspace = true
+shared-ui.workspace = true
+wasm-bindgen.workspace = true
+wasm-bindgen-futures = "0.4"
+web-sys = { workspace = true, features = ["Clipboard", "Navigator", "Storage"] }

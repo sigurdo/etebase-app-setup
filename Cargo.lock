@@ -411,6 +411,40 @@ dependencies = [
 ]
 
 [[package]]
+name = "demo-protocol"
+version = "0.2.0"
+dependencies = [
+ "serde",
+ "shared-protocol",
+]
+
+[[package]]
+name = "demo-ui"
+version = "0.2.0"
+dependencies = [
+ "console_error_panic_hook",
+ "demo-protocol",
+ "js-sys",
+ "leptos",
+ "shared-protocol",
+ "shared-ui",
+ "wasm-bindgen",
+ "wasm-bindgen-futures",
+ "web-sys",
+]
+
+[[package]]
+name = "demo-worker"
+version = "0.2.0"
+dependencies = [
+ "demo-protocol",
+ "etebase",
+ "shared-protocol",
+ "shared-worker",
+ "wasm-bindgen",
+]
+
+[[package]]
 name = "derive-where"
 version = "1.7.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1271,13 +1305,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "protocol"
-version = "0.2.0"
-dependencies = [
- "serde",
-]
-
-[[package]]
 name = "quote"
 version = "1.0.47"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1637,6 +1664,37 @@ dependencies = [
 ]
 
 [[package]]
+name = "setup-protocol"
+version = "0.2.0"
+dependencies = [
+ "serde",
+ "shared-protocol",
+]
+
+[[package]]
+name = "setup-ui"
+version = "0.2.0"
+dependencies = [
+ "console_error_panic_hook",
+ "leptos",
+ "setup-protocol",
+ "shared-protocol",
+ "shared-ui",
+ "wasm-bindgen",
+]
+
+[[package]]
+name = "setup-worker"
+version = "0.2.0"
+dependencies = [
+ "etebase",
+ "setup-protocol",
+ "shared-protocol",
+ "shared-worker",
+ "wasm-bindgen",
+]
+
+[[package]]
 name = "sha2"
 version = "0.10.9"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1656,6 +1714,39 @@ dependencies = [
  "cfg-if",
  "cpufeatures 0.3.2",
  "digest 0.11.3",
+]
+
+[[package]]
+name = "shared-protocol"
+version = "0.2.0"
+dependencies = [
+ "serde",
+]
+
+[[package]]
+name = "shared-ui"
+version = "0.2.0"
+dependencies = [
+ "futures-channel",
+ "leptos",
+ "serde_json",
+ "shared-protocol",
+ "wasm-bindgen",
+ "web-sys",
+]
+
+[[package]]
+name = "shared-worker"
+version = "0.2.0"
+dependencies = [
+ "etebase",
+ "getrandom",
+ "js-sys",
+ "serde",
+ "serde_json",
+ "shared-protocol",
+ "wasm-bindgen",
+ "web-sys",
 ]
 
 [[package]]
@@ -1897,21 +1988,6 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "b6f5e870be6c3b371b77fe0ee0bafb859fa4964b4404c27de1d380043c4dda20"
 
 [[package]]
-name = "ui"
-version = "0.2.0"
-dependencies = [
- "console_error_panic_hook",
- "futures-channel",
- "js-sys",
- "leptos",
- "protocol",
- "serde_json",
- "wasm-bindgen",
- "wasm-bindgen-futures",
- "web-sys",
-]
-
-[[package]]
 name = "unicode-ident"
 version = "1.0.27"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -2123,19 +2199,6 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "8c3b93199df0ab874cdf0c6a94f0a0dc3423fe41f1cafb62b8bd7b1deb277aef"
 dependencies = [
  "memchr",
-]
-
-[[package]]
-name = "worker"
-version = "0.2.0"
-dependencies = [
- "etebase",
- "getrandom",
- "js-sys",
- "protocol",
- "serde_json",
- "wasm-bindgen",
- "web-sys",
 ]
 
 [[package]]

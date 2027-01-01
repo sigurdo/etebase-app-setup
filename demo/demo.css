@@ -1,0 +1,17 @@
+#login-form { max-width: 26rem; }
+label.check { display: flex; gap: .5rem; align-items: center; }
+textarea, pre { font-family: ui-monospace, monospace; font-size: .875rem; }
+textarea { resize: vertical; }
+
+pre {
+  padding: 1rem;
+  border: 1px solid var(--border);
+  border-radius: .375rem;
+  background: var(--surface);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+ul { list-style: none; margin: 0; padding: 0; }
+li { padding: .75rem 0; border-bottom: 1px solid var(--border); overflow-wrap: anywhere; }
+#paste-list li { display: flex; flex-wrap: wrap; gap: .25rem 1rem; justify-content: space-between; }

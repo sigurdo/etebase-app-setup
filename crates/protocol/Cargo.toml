@@ -1,9 +1,0 @@
-[package]
-name = "protocol"
-description = "The messages between the user interface and the worker"
-version.workspace = true
-edition.workspace = true
-publish.workspace = true
-
-[dependencies]
-serde.workspace = true

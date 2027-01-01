@@ -1,4 +1,4 @@
-//! What the pastebin and the setup have in common.
+//! What the setup and the demo have in common.
 
 use etebase::{error::Result, Account, Client, Collection, FetchOptions};
 

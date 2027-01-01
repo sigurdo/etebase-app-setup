@@ -1,58 +1,72 @@
-# Etebase Pastebin
+# Etebase app setup
 
-An end-to-end encrypted pastebin that tests [etebase-rs](https://github.com/etesync/etebase-rs) in
-the browser. It is a static site for GitHub Pages: the `etebase` crate runs as WebAssembly and talks
-directly to an Etebase server.
+A web page that gives an app access to one collection in your [Etebase](https://www.etebase.com/) or
+EteSync account, and to nothing else.
 
-All pastes live in one encrypted collection, which belongs to your main Etebase account. The app logs
-in with a separate *pastebin account* that only has access to that collection, so it never sees your
-main password or your other data. Links to pastes only work after logging in: Etebase has no
-anonymous access, so there are no public pastes.
+Etebase has no API tokens that are limited to one collection. This page uses a separate account in
+their place: your main account owns the collection and shares it with an *app account*, which the app
+logs in with. The app never sees your main password or your other data, and you can revoke its access.
 
-## Setup
+The repository also has a demo app that works this way: an end-to-end encrypted pastebin.
 
-Etebase has no API tokens that are limited to one collection. The separate account takes their place.
+| Page | Address |
+| --- | --- |
+| Setup | `https://<user>.github.io/<repository>/` |
+| Pastebin demo | `https://<user>.github.io/<repository>/demo/` |
 
-1. Create the pastebin account. With EteSync, an "Associate" account should do: get the invitation
-   link from your [EteSync dashboard](https://www.etesync.com/) and sign up with it. Use a new, strong
-   password.
-2. Open `setup/` below the address of the site, e.g. `https://<user>.github.io/<repository>/setup/`.
-   The app does not link to it. Fill in "Create and share" with both logins and:
-   - Collection type: `test-etebase-rs.pastebin`
-   - Collection name: anything, e.g. `Pastebin`
+It is a static site for GitHub Pages. [etebase-rs](https://github.com/etesync/etebase-rs) runs in the
+browser as WebAssembly and talks directly to the Etebase server.
 
-   This creates the collection, shares it with the pastebin account and tests that the account can
-   write to it.
-3. Log in to the app with the pastebin account.
+## Setting up an app
 
-To take the access away again, use "Revoke access" on the same page. The pastes stay in your main
-account, and you can share them with another account. Revoking relies on the server to refuse
-access: it does not change the encryption key, and cannot take back what was already read.
+1. Create an app account. With EteSync, an "Associate" account should do: get the invitation link from
+   your [EteSync dashboard](https://www.etesync.com/) and sign up with it. Use a new, strong password,
+   and a separate account for each app.
+2. On the setup page, fill in "Create and share" with both logins and:
+   - Collection type: the one that the app looks for. For the demo that is `test-etebase-rs.pastebin`.
+   - Collection name: anything, e.g. `Pastebin`.
 
-### Using the setup page for other apps
+   This creates the collection, shares it with the app account and tests that the account can write to
+   it.
+3. Log in to the app with the app account.
 
-The setup page is not specific to the pastebin. It can set up any app that keeps its data in one
-collection:
+To take the access away again, use "Revoke access" on the same page. The data stays in your main
+account, and you can share it with another account. Revoking relies on the server to refuse access:
+it does not change the encryption key, and cannot take back what was already read.
 
-- Choose a collection type that starts with something of your own, such as `yourname.recipes`. The app
-  finds its collection by this type. Types that start with `etebase.` are refused, as they are for
-  calendars, contacts, tasks and notes.
-- Use a separate account for each app. The account is what limits the access, not the type: apps that
-  share an account can read each other's data.
-- The test at the end writes an item and deletes it, so the app has to ignore deleted items.
-- Keep a list of the types you use. Etebase cannot list collections without knowing their type, so you
-  need it to revoke access.
-
-### Running the setup page on your own computer
+### Protecting your main password
 
 The setup page needs the password of your main account, which protects everything in it. Typing that
-into a website means trusting whatever the site serves at that moment. To avoid that, check out the
-code, review it, build it as described under [Development](#development), and open
-<http://localhost:4173/setup/> instead. It does exactly the same.
+into a website means trusting whatever the site serves at that moment.
 
-If you use the hosted page, open it in a private window, which keeps out most browser extensions, and
-protect your GitHub account and domain with two-factor authentication. The unlinked address is not a
-protection, as this repository is public.
+- Open the page in a private window, which keeps out most browser extensions.
+- Protect the GitHub account and the domain of the site with two-factor authentication.
+- To not depend on the website at all, check out the code, review it, build it as described under
+  [Development](#development), and use <http://localhost:4173/> instead. It does exactly the same.
+
+## Writing an app for this
+
+Any app can use this that keeps its data in one collection. What is in the collection is up to the app.
+
+- Choose a collection type that starts with something of your own, such as `yourname.recipes`, and tell
+  the user to enter it on the setup page. Types that start with `etebase.` are refused, as they are for
+  calendars, contacts, tasks and notes.
+- Log in with the app account and list the collections of your type. There should be one.
+- Do not create collections. The app account may not be allowed to, and they would not belong to the
+  main account.
+- Ignore deleted items. The access test of the setup page leaves one behind.
+
+The account is what limits the access, not the type: apps that share an account can read each other's
+data. Etebase cannot list collections without knowing their type, so users need to remember the type to
+revoke access.
+
+The demo does all of this in `crates/worker/src/pastebin.rs`.
+
+## The pastebin demo
+
+Pastes are items in the collection. Links to pastes only work after logging in with an account that has
+access: Etebase has no anonymous access, so there are no public pastes. Deleting a paste hides it, but
+the server may keep earlier revisions in encrypted form.
 
 ## Secrets
 
@@ -61,9 +75,9 @@ Everything that ends up in a GitHub Pages site is public.
 
 | What | Secret? | Where it goes | What it is for |
 | --- | --- | --- | --- |
-| Main Etebase username and password | **Yes** | Only the setup page, for sharing and revoking. Never the app itself. | Owns the collections of the apps. **Gives access to everything in the account**, such as EteSync calendars and contacts. Not stored; the setup page logs out when it is done. |
-| Pastebin account username and password | **Yes** | The setup page once, then the app's login form | Reads, changes and deletes pastes, and nothing in your main account |
-| Saved session (encryption keys and login token) | **Yes** | Created by the app. In memory, or in the tab's `sessionStorage` if "Stay logged in" is checked. | Avoids asking for the password again. Gives full access to the pastebin account. "Log out" deletes it and revokes the token. |
+| Main Etebase username and password | **Yes** | Only the setup page, for sharing and revoking. Never an app. | Owns the collections of the apps. **Gives access to everything in the account**, such as EteSync calendars and contacts. Not stored; the setup page logs out when it is done. |
+| App account username and password | **Yes** | The setup page once, then the login form of the app | Reads, changes and deletes the data of the app, and nothing else in your main account |
+| Saved session of the demo (encryption keys and login token) | **Yes** | Created by the demo. In memory, or in the tab's `sessionStorage` if "Stay logged in" is checked. | Avoids asking for the password again. Gives full access to the app account. "Log out" deletes it and revokes the token. |
 | `ETEBASE_SERVER_URL` | No | Optional GitHub repository *variable*: Settings → Secrets and variables → Actions → Variables | Changes the server that the forms suggest |
 | `GITHUB_TOKEN` and the Pages OIDC token | Yes | Created by GitHub for each workflow run. Nothing to set up. | Lets the workflow deploy to GitHub Pages |
 | Test accounts and the test server's key | No | Generated for each test run, which uses its own local server | End-to-end tests. They never touch the hosted service. |
@@ -72,8 +86,6 @@ Passwords never leave the browser: they are used there to derive the encryption 
 
 All GitHub Pages sites on one domain share an origin, so your other sites there can read a saved
 session while the tab is open. That is why it is off by default.
-
-Deleting a paste hides it, but the server may keep earlier revisions in encrypted form.
 
 ## Which server to use
 
@@ -104,7 +116,7 @@ rustup target add wasm32-unknown-unknown
 scripts/build.sh
 ```
 
-To try the site at <http://localhost:4173/>:
+To try the site at <http://localhost:4173/>, with the demo at <http://localhost:4173/demo/>:
 
 ```bash
 python3 -m http.server 4173 --directory dist
@@ -135,24 +147,25 @@ Nearly everything is Rust, compiled to two WebAssembly modules that exchange mes
 - `vendor/remove_dir_all` replaces a dependency of etebase that does not compile to WebAssembly.
   etebase itself is the unmodified release from crates.io.
 
-### The user interface
+Both pages use the same modules:
 
-Good places to start reading, and the Leptos concepts they use:
-
-| File in `crates/ui/src` | What it shows |
+| Where | What it does |
 | --- | --- |
-| `login.rs` | A component with signals bound to input fields, and an `Action` for submitting |
-| `pastes.rs` | `LocalResource` for loading data, lists, and components with properties |
+| `crates/ui/src/setup.rs` | The setup page |
+| `crates/ui/src/demo/` | The pages of the demo |
+| `crates/worker/src/setup.rs` | Creates and shares collections, and revokes access to them |
+| `crates/worker/src/pastebin.rs` | Lists, reads, writes and deletes pastes |
+| `crates/worker/src/xhr.rs` | Implements etebase's `ClientImplementation` with synchronous XHR |
+
+### Learning Leptos from this
+
+Good places to start reading in `crates/ui/src`, and the concepts they use:
+
+| File | What it shows |
+| --- | --- |
+| `demo/login.rs` | A component with signals bound to input fields, and an `Action` for submitting |
+| `demo/pastes.rs` | `LocalResource` for loading data, lists, and components with properties |
+| `demo/session.rs` | State that all components share through a context |
+| `demo/route.rs` | A signal that follows the URL, in place of `leptos_router` |
 | `components.rs` | Reusable components, and a generic one |
-| `session.rs` | State that all components share through a context |
-| `route.rs` | A signal that follows the URL, in place of `leptos_router` |
 | `backend.rs` | Turning the worker's messages into `async` calls |
-| `lib.rs` | How it all comes together |
-
-### The worker
-
-- `pastebin.rs` is the app logic on top of the etebase API. Every paste is an item in the shared
-  collection.
-- `setup.rs` creates and shares collections for any app, and revokes access to them.
-- `account.rs` has what both of them need.
-- `xhr.rs` implements etebase's `ClientImplementation` with synchronous XHR.

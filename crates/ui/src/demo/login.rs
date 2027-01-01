@@ -1,10 +1,8 @@
 use leptos::{ev::SubmitEvent, prelude::*};
 use protocol::Login;
 
-use crate::{
-    components::{default_server, ActionStatus, Outcome, ServerField},
-    session::Session,
-};
+use super::session::Session;
+use crate::components::{default_server, ActionStatus, Outcome, ServerField};
 
 #[component]
 pub fn LoginPage() -> impl IntoView {
@@ -33,7 +31,8 @@ pub fn LoginPage() -> impl IntoView {
     view! {
         <h1>"Log in"</h1>
         <p>
-            "Use your pastebin account, not your main Etebase account. Pastes are encrypted in your browser: the server never sees your password or your text."
+            "Use the app account that you gave access on the " <a href="../">"setup page"</a>
+            ", not your main Etebase account. Pastes are encrypted in your browser: the server never sees your password or your text."
         </p>
         <Show when=move || !session.notice().is_empty()>
             <p role="alert">{move || session.notice()}</p>

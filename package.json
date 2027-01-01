@@ -1,5 +1,5 @@
 {
-  "name": "etebase-pastebin-e2e",
+  "name": "etebase-app-setup-e2e",
   "private": true,
   "type": "module",
   "scripts": {

@@ -4,7 +4,8 @@ use leptos::{prelude::*, task::spawn_local};
 use protocol::{Failure, FailureKind, Login, Request, Response};
 use web_sys::Storage;
 
-use crate::{backend, route::Route};
+use super::route::Route;
+use crate::backend;
 
 /// `sessionStorage`, as it is gone when the tab closes. The saved session contains the account's
 /// encryption keys, and all GitHub Pages sites on one domain share their storage.

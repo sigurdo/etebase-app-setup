@@ -5,11 +5,8 @@ use protocol::{Failure, FailureKind, Paste, PasteSummary, Request, Response};
 use wasm_bindgen::JsValue;
 use wasm_bindgen_futures::JsFuture;
 
-use crate::{
-    components::{when_loaded, ActionStatus, Outcome},
-    route::Route,
-    session::Session,
-};
+use super::{route::Route, session::Session};
+use crate::components::{when_loaded, ActionStatus, Outcome};
 
 #[component]
 pub fn PasteList() -> impl IntoView {

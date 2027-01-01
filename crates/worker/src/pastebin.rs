@@ -1,4 +1,4 @@
-//! The pastebin itself, written against the public etebase-rs API.
+//! The pastebin demo, written against the public etebase-rs API.
 //!
 //! All pastes are items in one Etebase collection. Its owner creates it on the setup page and shares
 //! it with a separate account, which the app then logs in with.
@@ -14,7 +14,7 @@ use protocol::{Login, Paste, PasteSummary};
 
 use crate::account::{client, collections, PAGE_SIZE};
 
-/// Has to be entered on the setup page, so changes to it belong in the README too
+/// Has to be entered on the setup page, which mentions it, as does the README
 const COLLECTION_TYPE: &str = "test-etebase-rs.pastebin";
 
 pub struct Pastebin {
@@ -31,7 +31,7 @@ impl Pastebin {
             // The session is of no use, so do not leave its token behind
             account.logout()?;
             return Err(Error::NotFound(
-                "This account has no access to a pastebin. See the README for how to set one up."
+                "This account has no access to a pastebin. Use the setup page to give it access."
                     .into(),
             ));
         };

@@ -17,10 +17,14 @@ pub fn SetupPage() -> impl IntoView {
         </header>
         <main>
             <p>
-                "This page gives an app its own collection in your Etebase account, and nothing else. The app then logs in with a separate account. Use one such account for each app, as apps could otherwise read each other's data."
+                "This page gives an app access to one collection in your Etebase account, and nothing else. The app then logs in with a separate account. Use one such account for each app, as apps could otherwise read each other's data."
             </p>
             <p>
                 "It asks for the password of your main account, which protects everything in it. Use a private window, or run the page on your own computer as described in the README. Nothing you enter is stored."
+            </p>
+            <p>
+                "To try it out, use the collection type " <code>"test-etebase-rs.pastebin"</code>
+                " and then log in to the " <a href="demo/">"pastebin demo"</a> "."
             </p>
             <ShareForm />
             <RevokeForm />

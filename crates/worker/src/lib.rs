@@ -1,6 +1,7 @@
 //! Runs etebase-rs for the user interface. This has to happen in a web worker, as etebase-rs blocks
 //! on key derivation and on HTTP requests (see [`xhr`]).
 
+mod account;
 mod pastebin;
 mod setup;
 mod xhr;
@@ -10,6 +11,7 @@ use std::cell::RefCell;
 use etebase::error::Error;
 use pastebin::Pastebin;
 use protocol::{Call, Failure, FailureKind, FromWorker, Request, Response};
+use setup::Shared;
 use wasm_bindgen::prelude::*;
 use web_sys::DedicatedWorkerGlobalScope;
 
@@ -40,16 +42,36 @@ fn respond(pastebin: &mut Option<Pastebin>, request: Request) -> Result<Response
             *pastebin = Some(Pastebin::restore(&session)?);
             return Ok(Response::Done);
         }
-        Request::Share { server, owner, app } => {
-            setup::share(&server, &owner, &app, now(), &progress)?;
-            return Ok(Response::Done);
+        Request::Share {
+            server,
+            owner,
+            app,
+            collection,
+            confirmed,
+        } => {
+            let outcome = setup::share(
+                &server,
+                &owner,
+                &app,
+                &collection,
+                confirmed,
+                now(),
+                &progress,
+            )?;
+            return Ok(match outcome {
+                Shared::Yes => Response::Done,
+                Shared::NeedsConfirmation { existing_name } => {
+                    Response::NeedsConfirmation { existing_name }
+                }
+            });
         }
         Request::Revoke {
             server,
             owner,
             app_username,
+            collection_type,
         } => {
-            setup::revoke(&server, &owner, &app_username, &progress)?;
+            setup::revoke(&server, &owner, &app_username, &collection_type, &progress)?;
             return Ok(Response::Done);
         }
         request => request,

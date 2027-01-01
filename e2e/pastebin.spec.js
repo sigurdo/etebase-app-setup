@@ -6,6 +6,7 @@ import { expect, test } from "@playwright/test";
 const SERVER = "http://localhost:3735/";
 const OWNER_PASSWORD = "correct horse battery staple";
 const APP_PASSWORD = "a different password";
+const TYPE = "test-etebase-rs.pastebin";
 
 /**
  * Creates accounts on the server, without going through Etebase's signup. Like accounts from a
@@ -28,16 +29,29 @@ async function fillSetup(form, fields) {
   for (const [name, value] of Object.entries(fields)) await form.locator(`[name=${name}]`).fill(value);
 }
 
-async function share(page, owner, app, { ownerPassword = OWNER_PASSWORD, appPassword = APP_PASSWORD } = {}) {
+/** Fills in and submits "Create and share". `fields` overrides the values of its fields. */
+async function share(page, owner, app, fields = {}) {
   await page.goto("setup/");
-  await fillSetup(page.locator("#share-form"), { owner, ownerPassword, app, appPassword });
+  await fillSetup(page.locator("#share-form"), {
+    type: TYPE, name: "Pastebin", owner, ownerPassword: OWNER_PASSWORD, app, appPassword: APP_PASSWORD, ...fields,
+  });
   await page.getByRole("button", { name: "Create and share" }).click();
 }
 
-async function revoke(page, owner, app) {
+async function revoke(page, owner, app, type = TYPE) {
   await page.goto("setup/");
-  await fillSetup(page.locator("#revoke-form"), { owner, ownerPassword: OWNER_PASSWORD, app });
+  await fillSetup(page.locator("#revoke-form"), { type, owner, ownerPassword: OWNER_PASSWORD, app });
   await page.getByRole("button", { name: "Revoke access" }).click();
+}
+
+/** Accepts all following dialogs. Returns the list that their messages get added to. */
+function acceptDialogs(page) {
+  const messages = [];
+  page.on("dialog", (dialog) => {
+    messages.push(dialog.message());
+    return dialog.accept();
+  });
+  return messages;
 }
 
 const expectDone = (page) => expect(page.getByRole("status")).toContainText("Done.", { timeout: 15_000 });
@@ -94,7 +108,7 @@ test("pastes can be created, edited and deleted, and survive a new login", async
   await expect(page.getByRole("heading", { name: "Second" })).toBeVisible();
   await expect(page.locator("#paste-text")).toHaveText("changed");
 
-  page.on("dialog", (dialog) => dialog.accept());
+  acceptDialogs(page);
   await page.getByRole("button", { name: "Delete" }).click();
   await expect(page.getByText("Nothing here yet.")).toBeVisible();
 });
@@ -210,8 +224,10 @@ test("revoking locks an account out, and the pastes can be shared again", async 
   await expect(page.getByRole("alert")).toContainText("This account has no access to a pastebin.");
 
   const [next] = createUsers("next");
+  const questions = acceptDialogs(setup);
   await share(setup, owner, next);
   await expectDone(setup);
+  expect(questions).toEqual([expect.stringContaining(`named "Pastebin". Give ${next} access`)]);
   await login(setup, next);
   await setup.getByRole("link", { name: "Kept" }).click();
   await expect(setup.locator("#paste-text")).toHaveText("text");
@@ -224,6 +240,7 @@ test("sharing can be repeated after an interruption", async ({ page }) => {
   await share(page, owner, app);
   await expect(page.getByRole("alert")).toContainText("Could not reach the server.", { timeout: 15_000 });
   await page.context().unroute(/\/accept\//);
+  acceptDialogs(page);
   for (let i = 0; i < 2; i++) {
     await share(page, owner, app);
     await expectDone(page);
@@ -247,10 +264,47 @@ test("sharing explains what went wrong", async ({ page }) => {
   await share(page, owner, owner, { appPassword: OWNER_PASSWORD });
   await expect(error).toContainText("must be different accounts", { timeout: 15_000 });
 
+  acceptDialogs(page);
   // As if the server did not let this kind of account write
   await page.context().route(/\/item\/batch\//, (route) => (route.request().method() === "POST"
     ? route.fulfill({ status: 403, headers: { "Access-Control-Allow-Origin": "*" } })
     : route.continue()));
   await share(page, owner, app);
   await expect(error).toContainText("not allowed to write", { timeout: 15_000 });
+});
+
+test("other apps get their own collections", async ({ page }) => {
+  test.slow();
+  const [owner, app, other] = createUsers("owner", "app", "other");
+  await share(page, owner, app);
+  await expectDone(page);
+  await share(page, owner, other, { type: "somebody.recipes", name: "Recipes" });
+  await expectDone(page);
+
+  // The account of the other app has no access to the pastebin
+  await login(page, other);
+  await expect(page.getByRole("alert")).toContainText("This account has no access to a pastebin.");
+
+  // Revoking is limited to the given type
+  await revoke(page, owner, app, "somebody.recipes");
+  await expect(page.getByRole("alert")).toContainText(`These accounts do: ${other}`);
+  await revoke(page, owner, other, "somebody.recipes");
+  await expectDone(page);
+  await login(page, app);
+  await expectList(page);
+});
+
+test("existing data is not shared by accident", async ({ page }) => {
+  test.slow();
+  const [owner, app, other] = createUsers("owner", "app", "other");
+  await share(page, owner, app, { type: "Etebase.vevent" });
+  await expect(page.getByRole("alert")).toContainText("are for calendars");
+
+  await share(page, owner, app);
+  await expectDone(page);
+  page.on("dialog", (dialog) => dialog.dismiss());
+  await share(page, owner, other);
+  await expect(page.getByRole("status")).toHaveText("Nothing was shared.", { timeout: 15_000 });
+  await login(page, other);
+  await expect(page.getByRole("alert")).toContainText("This account has no access to a pastebin.");
 });

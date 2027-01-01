@@ -1,4 +1,7 @@
-//! Creates the pastebin collection in the owner's account and manages who has access to it.
+//! Creates a collection for an app in the owner's account, and manages who has access to it.
+//!
+//! Etebase has no access tokens for single collections. Instead, each app gets an account of its own
+//! that only has access to its collection. What is in the collection is up to the app.
 
 use std::iter;
 
@@ -7,114 +10,146 @@ use etebase::{
     Account, Collection, CollectionAccessLevel, FetchOptions, ItemMetadata, IteratorListResponse,
     SignedInvitation,
 };
-use protocol::Login;
+use protocol::{Login, NewCollection};
 
-use crate::pastebin::{client, collections, COLLECTION_TYPE, PAGE_SIZE};
+use crate::account::{client, collections, PAGE_SIZE};
 
-/// Gives the `app` account access to the pastebin of `owner`, and creates the pastebin if needed.
-/// Can safely be repeated, e.g. after it got interrupted.
+/// The types that Etebase specifies for calendars, contacts, tasks and notes start with this
+const RESERVED_PREFIX: &str = "etebase.";
+
+pub enum Shared {
+    Yes,
+    /// Nothing was shared, as the owner already has a collection of this type
+    NeedsConfirmation {
+        existing_name: String,
+    },
+}
+
+/// Gives the `app` account access to a collection of `owner`, and creates the collection if there
+/// is none of its type. Can safely be repeated, e.g. after it got interrupted.
 pub fn share(
     server_url: &str,
     owner: &Login,
     app: &Login,
+    collection: &NewCollection,
+    confirmed: bool,
     now: i64,
     progress: &dyn Fn(&str),
-) -> Result<()> {
-    progress("Logging in to the pastebin account…");
+) -> Result<Shared> {
+    check_type(&collection.collection_type)?;
+    progress("Logging in to the app account…");
     with_account(server_url, app, |app_account| {
         progress("Logging in to the main account…");
         with_account(server_url, owner, |owner_account| {
-            share_between(owner_account, app_account, &app.username, now, progress)
+            let owner_key = owner_account.invitation_manager()?.pubkey().to_vec();
+            if owner_key == app_account.invitation_manager()?.pubkey() {
+                return Err(Error::Generic(
+                    "The main account and the app account must be different accounts.".into(),
+                ));
+            }
+
+            progress("Looking for the collection…");
+            let existing = owned_collections(owner_account, &collection.collection_type)?;
+            let collection = match existing.into_iter().next() {
+                Some(existing) if confirmed => existing,
+                Some(existing) => {
+                    return Ok(Shared::NeedsConfirmation {
+                        existing_name: existing.meta()?.name().unwrap_or_default().to_string(),
+                    })
+                }
+                None => {
+                    progress("Creating the collection…");
+                    create_collection(owner_account, collection, now)?
+                }
+            };
+
+            progress("Sharing the collection…");
+            give_access(owner_account, app_account, &app.username, &collection)?;
+            progress("Testing access…");
+            test_access(app_account, &collection, now).map_err(|err| match err {
+                Error::PermissionDenied(reason) => Error::PermissionDenied(format!(
+                    "The collection is shared, but the app account is not allowed to write to it: \
+                     {reason}"
+                )),
+                err => err,
+            })?;
+            Ok(Shared::Yes)
         })
     })
 }
 
-fn share_between(
+fn give_access(
     owner: &Account,
     app: &Account,
     app_username: &str,
-    now: i64,
-    progress: &dyn Fn(&str),
+    collection: &Collection,
 ) -> Result<()> {
-    let owner_key = owner.invitation_manager()?.pubkey().to_vec();
-    let app_key = app.invitation_manager()?.pubkey().to_vec();
-    if owner_key == app_key {
-        return Err(Error::Generic(
-            "The main account and the pastebin account must be different accounts.".into(),
-        ));
+    if find(app, collection)?.is_some() {
+        return Ok(());
     }
-
-    progress("Looking for the pastebin…");
-    let collection = match owned_collection(owner)? {
-        Some(collection) => collection,
-        None => {
-            progress("Creating the pastebin…");
-            create_collection(owner, now)?
-        }
-    };
-
-    if find(app, collection.uid())?.is_none() {
-        progress("Sharing the pastebin…");
-        if incoming_invitation(app, &collection, &owner_key)?.is_none() {
-            // Being logged in to both accounts, there is no need to trust the server on the key
-            owner.invitation_manager()?.invite(
-                &collection,
-                app_username,
-                &app_key,
-                CollectionAccessLevel::ReadWrite,
-            )?;
-        }
-        let invitation = incoming_invitation(app, &collection, &owner_key)?
-            .ok_or_else(|| Error::Generic("The invitation did not arrive.".into()))?;
-        app.invitation_manager()?.accept(&invitation)?;
+    let sender = owner.invitation_manager()?;
+    let receiver = app.invitation_manager()?;
+    if incoming_invitation(app, collection, sender.pubkey())?.is_none() {
+        // Being logged in to both accounts, there is no need to trust the server on the key
+        sender.invite(
+            collection,
+            app_username,
+            receiver.pubkey(),
+            CollectionAccessLevel::ReadWrite,
+        )?;
     }
-
-    progress("Testing access…");
-    test_access(app, &collection, now).map_err(|err| match err {
-        Error::PermissionDenied(reason) => Error::PermissionDenied(format!(
-            "The pastebin is shared, but the pastebin account is not allowed to write to it: \
-             {reason}"
-        )),
-        err => err,
-    })
+    let invitation = incoming_invitation(app, collection, sender.pubkey())?
+        .ok_or_else(|| Error::Generic("The invitation did not arrive.".into()))?;
+    receiver.accept(&invitation)
 }
 
-/// Takes away the access of an account to the pastebin of `owner`
+/// Takes away the access of an account to all collections of a type that `owner` owns
 pub fn revoke(
     server_url: &str,
     owner: &Login,
     app_username: &str,
+    collection_type: &str,
     progress: &dyn Fn(&str),
 ) -> Result<()> {
+    check_type(collection_type)?;
     progress("Logging in to the main account…");
     with_account(server_url, owner, |account| {
         progress("Revoking access…");
-        let collection = owned_collection(account)?
-            .ok_or_else(|| Error::NotFound("The main account has no pastebin.".into()))?;
+        let collections = owned_collections(account, collection_type)?;
+        if collections.is_empty() {
+            return Err(Error::NotFound(format!(
+                "The main account has no collection of the type {collection_type}."
+            )));
+        }
         let is_app = |username: &str| username.eq_ignore_ascii_case(app_username);
+        let mut found = false;
+        let mut others = Vec::new();
 
         // Invitations first, as they could otherwise be used to get back in
         let invitations = account.invitation_manager()?;
-        let mut found = false;
         for invitation in all_pages(|options| invitations.list_outgoing(Some(options)))? {
-            if invitation.collection() == collection.uid() && is_app(invitation.username()) {
+            let concerned = collections
+                .iter()
+                .any(|collection| collection.uid() == invitation.collection());
+            if concerned && is_app(invitation.username()) {
                 invitations.disinvite(&invitation)?;
                 found = true;
             }
         }
 
-        let members = account.collection_manager()?.member_manager(&collection)?;
-        let mut others = Vec::new();
-        for member in all_pages(|options| members.list(Some(options)))? {
-            // Admin: the owner
-            if member.access_level() == CollectionAccessLevel::Admin {
-                continue;
-            }
-            if is_app(member.username()) {
-                members.remove(member.username())?;
-                found = true;
-            } else {
-                others.push(member.username().to_string());
+        for collection in &collections {
+            let members = account.collection_manager()?.member_manager(collection)?;
+            for member in all_pages(|options| members.list(Some(options)))? {
+                // Admin: the owner
+                if member.access_level() == CollectionAccessLevel::Admin {
+                    continue;
+                }
+                if is_app(member.username()) {
+                    members.remove(member.username())?;
+                    found = true;
+                } else {
+                    others.push(member.username().to_string());
+                }
             }
         }
 
@@ -122,14 +157,28 @@ pub fn revoke(
             return Ok(());
         }
         Err(Error::NotFound(if others.is_empty() {
-            "No other account has access to the pastebin.".into()
+            "No other account has access to this collection.".into()
         } else {
             format!(
-                "{app_username} has no access to the pastebin. These accounts do: {}",
+                "{app_username} has no access to this collection. These accounts do: {}",
                 others.join(", ")
             )
         }))
     })
+}
+
+/// Keeps a typo or a misunderstanding from sharing somebody's calendar
+fn check_type(collection_type: &str) -> Result<()> {
+    if collection_type
+        .to_ascii_lowercase()
+        .starts_with(RESERVED_PREFIX)
+    {
+        return Err(Error::Generic(format!(
+            "Types that start with \"{RESERVED_PREFIX}\" are for calendars, contacts, tasks and \
+             notes. Use a type of your own for your app."
+        )));
+    }
+    Ok(())
 }
 
 /// Logs in, and always out again
@@ -141,7 +190,7 @@ fn with_account<T>(
     let account =
         Account::login(client(server_url)?, &login.username, &login.password).map_err(|err| {
             match err {
-                // There are two logins on the page, so tell which one is wrong
+                // There are several logins on the page, so tell which one is wrong
                 Error::Unauthorized(reason) => {
                     Error::Unauthorized(format!("{}: {reason}", login.username))
                 }
@@ -155,23 +204,26 @@ fn with_account<T>(
     Ok(value)
 }
 
-fn owned_collection(owner: &Account) -> Result<Option<Collection>> {
-    Ok(collections(owner)?
-        .into_iter()
-        .find(|x| x.access_level() == CollectionAccessLevel::Admin))
+fn owned_collections(owner: &Account, collection_type: &str) -> Result<Vec<Collection>> {
+    let mut owned = collections(owner, collection_type)?;
+    owned.retain(|x| x.access_level() == CollectionAccessLevel::Admin);
+    Ok(owned)
 }
 
-fn create_collection(owner: &Account, now: i64) -> Result<Collection> {
+fn create_collection(owner: &Account, new: &NewCollection, now: i64) -> Result<Collection> {
     let manager = owner.collection_manager()?;
     let mut meta = ItemMetadata::new();
-    meta.set_name(Some("Pastebin")).set_mtime(Some(now));
-    let collection = manager.create(COLLECTION_TYPE, &meta, &[])?;
+    meta.set_name(Some(new.name.as_str())).set_mtime(Some(now));
+    let collection = manager.create(&new.collection_type, &meta, &[])?;
     manager.upload(&collection, None)?;
     Ok(collection)
 }
 
-fn find(account: &Account, uid: &str) -> Result<Option<Collection>> {
-    Ok(collections(account)?.into_iter().find(|x| x.uid() == uid))
+/// The same collection, as another account sees it
+fn find(account: &Account, collection: &Collection) -> Result<Option<Collection>> {
+    Ok(collections(account, &collection.collection_type()?)?
+        .into_iter()
+        .find(|x| x.uid() == collection.uid()))
 }
 
 fn incoming_invitation(
@@ -186,10 +238,10 @@ fn incoming_invitation(
         .find(|x| x.collection() == collection.uid() && x.sender_pubkey() == owner_key))
 }
 
-/// Writes, reads and deletes an item as the pastebin account
+/// Writes, reads and deletes an item as the app's account
 fn test_access(app: &Account, collection: &Collection, now: i64) -> Result<()> {
-    let collection = find(app, collection.uid())?
-        .ok_or_else(|| Error::NotFound("The pastebin account cannot see the pastebin.".into()))?;
+    let collection = find(app, collection)?
+        .ok_or_else(|| Error::NotFound("The app account cannot see the collection.".into()))?;
     let items = app.collection_manager()?.item_manager(&collection)?;
     let mut meta = ItemMetadata::new();
     meta.set_name(Some("Access test")).set_mtime(Some(now));

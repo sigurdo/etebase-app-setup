@@ -1,7 +1,8 @@
-//! The setup page, for creating and sharing the pastebin and for revoking access to it.
+//! The setup page. It creates a collection for any app and shares it with the account of that app, and
+//! can take that access away again.
 
 use leptos::{ev::SubmitEvent, prelude::*};
-use protocol::{Login, Request};
+use protocol::{Login, NewCollection, Request, Response};
 
 use crate::{
     backend::{self, Progress},
@@ -12,11 +13,14 @@ use crate::{
 pub fn SetupPage() -> impl IntoView {
     view! {
         <header>
-            <span class="brand">"Etebase Pastebin setup"</span>
+            <span class="brand">"Etebase app setup"</span>
         </header>
         <main>
             <p>
-                "This page asks for the password of your main account, which protects everything in it. Use a private window, or run the page on your own computer as described in the README. Nothing you enter is stored."
+                "This page gives an app its own collection in your Etebase account, and nothing else. The app then logs in with a separate account. Use one such account for each app, as apps could otherwise read each other's data."
+            </p>
+            <p>
+                "It asks for the password of your main account, which protects everything in it. Use a private window, or run the page on your own computer as described in the README. Nothing you enter is stored."
             </p>
             <ShareForm />
             <RevokeForm />
@@ -34,7 +38,7 @@ struct LoginFields {
 impl LoginFields {
     fn get(self) -> Login {
         Login {
-            username: self.username.get_untracked().trim().to_string(),
+            username: trimmed(self.username),
             password: self.password.get_untracked(),
         }
     }
@@ -42,6 +46,29 @@ impl LoginFields {
     fn clear(self) {
         self.username.set(String::new());
         self.password.set(String::new());
+    }
+}
+
+fn trimmed(value: RwSignal<String>) -> String {
+    value.get_untracked().trim().to_string()
+}
+
+#[component]
+fn TypeField(value: RwSignal<String>) -> impl IntoView {
+    view! {
+        <label>
+            "Collection type "
+            <input
+                name="type"
+                autocomplete="off"
+                autocapitalize="none"
+                spellcheck="false"
+                placeholder="yourname.recipes"
+                required
+                bind:value=value
+            />
+            <small class="muted">"The app looks for its data by this, so see its documentation."</small>
+        </label>
     }
 }
 
@@ -85,21 +112,45 @@ fn ShareForm() -> impl IntoView {
     let server = RwSignal::new(default_server());
     let owner = LoginFields::default();
     let app = LoginFields::default();
+    let collection_type = RwSignal::new(String::new());
+    let name = RwSignal::new(String::new());
 
     let share = Action::new_local(move |_: &()| {
+        // Read the fields only once, so that the confirmation is for what then gets shared
+        let server = server.get_untracked();
+        let owner_login = owner.get();
         let app_login = app.get();
+        let collection = NewCollection {
+            collection_type: trimmed(collection_type),
+            name: trimmed(name),
+        };
         let username = app_login.username.clone();
-        let request = Request::Share {
-            server: server.get_untracked(),
-            owner: owner.get(),
-            app: app_login,
+        let request = move |confirmed| Request::Share {
+            server: server.clone(),
+            owner: owner_login.clone(),
+            app: app_login.clone(),
+            collection: collection.clone(),
+            confirmed,
         };
         async move {
-            backend::call(request).await.map_err(|x| x.message)?;
+            let response = backend::call(request(false)).await;
+            if let Response::NeedsConfirmation { existing_name } =
+                response.map_err(|x| x.message)?
+            {
+                let question = format!(
+                    "Your main account already has a collection of this type, named \"{existing_name}\". Give {username} access to it and everything in it?"
+                );
+                if window().confirm_with_message(&question) != Ok(true) {
+                    return Ok("Nothing was shared.".into());
+                }
+                backend::call(request(true)).await.map_err(|x| x.message)?;
+            }
             owner.clear();
             app.clear();
+            collection_type.set(String::new());
+            name.set(String::new());
             Ok(format!(
-                "Done. You can now log in to the pastebin as {username}."
+                "Done. You can now log in to the app as {username}."
             ))
         }
     });
@@ -112,10 +163,21 @@ fn ShareForm() -> impl IntoView {
         <form id="share-form" on:submit=on_submit>
             <h1>"Create and share"</h1>
             <p>
-                "Creates a pastebin in your main account, unless it already has one, and gives the pastebin account access to it."
+                "Creates a collection in your main account and gives the app account access to it."
             </p>
+            <TypeField value=collection_type />
+            <label>
+                "Collection name "
+                <input
+                    name="name"
+                    autocomplete="off"
+                    placeholder="Recipes"
+                    required
+                    bind:value=name
+                />
+            </label>
             <LoginFieldset legend="Main account" name="owner" fields=owner />
-            <LoginFieldset legend="Pastebin account" name="app" fields=app />
+            <LoginFieldset legend="App account" name="app" fields=app />
             <ServerField server />
             <button class="primary" disabled=share.pending()>
                 "Create and share"
@@ -131,20 +193,23 @@ fn RevokeForm() -> impl IntoView {
     let server = RwSignal::new(default_server());
     let owner = LoginFields::default();
     let app_username = RwSignal::new(String::new());
+    let collection_type = RwSignal::new(String::new());
 
     let revoke = Action::new_local(move |_: &()| {
-        let username = app_username.get_untracked().trim().to_string();
+        let username = trimmed(app_username);
         let request = Request::Revoke {
             server: server.get_untracked(),
             owner: owner.get(),
             app_username: username.clone(),
+            collection_type: trimmed(collection_type),
         };
         async move {
             backend::call(request).await.map_err(|x| x.message)?;
             owner.clear();
             app_username.set(String::new());
+            collection_type.set(String::new());
             Ok(format!(
-                "Done. {username} no longer has access to the pastebin."
+                "Done. {username} no longer has access to the collection."
             ))
         }
     });
@@ -157,11 +222,12 @@ fn RevokeForm() -> impl IntoView {
         <form id="revoke-form" on:submit=on_submit>
             <h1>"Revoke access"</h1>
             <p>
-                "Removes the pastebin account from the pastebin. The pastes stay in your main account, and you can share them with another account afterwards."
+                "Removes an app account from a collection. The data stays in your main account, and you can share it with another account afterwards."
             </p>
+            <TypeField value=collection_type />
             <LoginFieldset legend="Main account" name="owner" fields=owner />
             <label>
-                "Pastebin account to remove "
+                "App account to remove "
                 <input
                     name="app"
                     autocomplete="off"

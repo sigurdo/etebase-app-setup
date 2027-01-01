@@ -1,22 +1,21 @@
 //! The pastebin itself, written against the public etebase-rs API.
 //!
-//! All pastes are items in one Etebase collection. The owner of the collection shares it with a
-//! separate account, which the app then logs in with (see `setup.rs`).
+//! All pastes are items in one Etebase collection. Its owner creates it on the setup page and shares
+//! it with a separate account, which the app then logs in with.
 
 use std::{collections::HashMap, iter};
 
 use etebase::{
     error::{Error, Result},
     managers::ItemManager,
-    Account, Client, Collection, FetchOptions, Item, ItemMetadata, PrefetchOption,
+    Account, FetchOptions, Item, ItemMetadata, PrefetchOption,
 };
 use protocol::{Login, Paste, PasteSummary};
 
-use crate::xhr::XhrClient;
+use crate::account::{client, collections, PAGE_SIZE};
 
-/// Keeps the pastebin apart from everything else in an account, such as EteSync calendars.
-pub const COLLECTION_TYPE: &str = "test-etebase-rs.pastebin";
-pub const PAGE_SIZE: usize = 50;
+/// Has to be entered on the setup page, so changes to it belong in the README too
+const COLLECTION_TYPE: &str = "test-etebase-rs.pastebin";
 
 pub struct Pastebin {
     account: Account,
@@ -28,7 +27,7 @@ pub struct Pastebin {
 
 impl Pastebin {
     fn new(account: Account) -> Result<Self> {
-        let Some(collection) = collections(&account)?.into_iter().next() else {
+        let Some(collection) = collections(&account, COLLECTION_TYPE)?.into_iter().next() else {
             // The session is of no use, so do not leave its token behind
             account.logout()?;
             return Err(Error::NotFound(
@@ -142,28 +141,6 @@ impl Pastebin {
             .get(uid)
             .ok_or(Error::ProgrammingError("The paste has not been opened."))?;
         self.items.cache_load(cached)
-    }
-}
-
-pub fn client(server_url: &str) -> Result<Client> {
-    Client::new_with_impl(server_url, Box::new(XhrClient))
-}
-
-/// The pastebin collections that an account has access to. Normally that is at most one.
-pub fn collections(account: &Account) -> Result<Vec<Collection>> {
-    let manager = account.collection_manager()?;
-    let mut collections = Vec::new();
-    let mut stoken: Option<String> = None;
-    loop {
-        let options = FetchOptions::new()
-            .limit(PAGE_SIZE)
-            .stoken(stoken.as_deref());
-        let page = manager.list(COLLECTION_TYPE, Some(&options))?;
-        collections.extend(page.data().iter().filter(|x| !x.is_deleted()).cloned());
-        if page.done() {
-            return Ok(collections);
-        }
-        stoken = page.stoken().map(str::to_string);
     }
 }
 

@@ -17,13 +17,31 @@ Etebase has no API tokens that are limited to one collection. The separate accou
    link from your [EteSync dashboard](https://www.etesync.com/) and sign up with it. Use a new, strong
    password.
 2. Open `setup/` below the address of the site, e.g. `https://<user>.github.io/<repository>/setup/`.
-   The app does not link to it. Enter both logins under "Create and share". This creates the
-   collection, shares it with the pastebin account and tests that the account can write to it.
+   The app does not link to it. Fill in "Create and share" with both logins and:
+   - Collection type: `test-etebase-rs.pastebin`
+   - Collection name: anything, e.g. `Pastebin`
+
+   This creates the collection, shares it with the pastebin account and tests that the account can
+   write to it.
 3. Log in to the app with the pastebin account.
 
 To take the access away again, use "Revoke access" on the same page. The pastes stay in your main
 account, and you can share them with another account. Revoking relies on the server to refuse
 access: it does not change the encryption key, and cannot take back what was already read.
+
+### Using the setup page for other apps
+
+The setup page is not specific to the pastebin. It can set up any app that keeps its data in one
+collection:
+
+- Choose a collection type that starts with something of your own, such as `yourname.recipes`. The app
+  finds its collection by this type. Types that start with `etebase.` are refused, as they are for
+  calendars, contacts, tasks and notes.
+- Use a separate account for each app. The account is what limits the access, not the type: apps that
+  share an account can read each other's data.
+- The test at the end writes an item and deletes it, so the app has to ignore deleted items.
+- Keep a list of the types you use. Etebase cannot list collections without knowing their type, so you
+  need it to revoke access.
 
 ### Running the setup page on your own computer
 
@@ -43,7 +61,7 @@ Everything that ends up in a GitHub Pages site is public.
 
 | What | Secret? | Where it goes | What it is for |
 | --- | --- | --- | --- |
-| Main Etebase username and password | **Yes** | Only the setup page, for sharing and revoking. Never the app itself. | Owns the pastebin. **Gives access to everything in the account**, such as EteSync calendars and contacts. Not stored; the setup page logs out when it is done. |
+| Main Etebase username and password | **Yes** | Only the setup page, for sharing and revoking. Never the app itself. | Owns the collections of the apps. **Gives access to everything in the account**, such as EteSync calendars and contacts. Not stored; the setup page logs out when it is done. |
 | Pastebin account username and password | **Yes** | The setup page once, then the app's login form | Reads, changes and deletes pastes, and nothing in your main account |
 | Saved session (encryption keys and login token) | **Yes** | Created by the app. In memory, or in the tab's `sessionStorage` if "Stay logged in" is checked. | Avoids asking for the password again. Gives full access to the pastebin account. "Log out" deletes it and revokes the token. |
 | `ETEBASE_SERVER_URL` | No | Optional GitHub repository *variable*: Settings → Secrets and variables → Actions → Variables | Changes the server that the forms suggest |
@@ -135,5 +153,6 @@ Good places to start reading, and the Leptos concepts they use:
 
 - `pastebin.rs` is the app logic on top of the etebase API. Every paste is an item in the shared
   collection.
-- `setup.rs` creates and shares that collection, and revokes access to it.
+- `setup.rs` creates and shares collections for any app, and revokes access to them.
+- `account.rs` has what both of them need.
 - `xhr.rs` implements etebase's `ClientImplementation` with synchronous XHR.

@@ -1,7 +1,7 @@
 // The setup page. Runs the built site against a real Etebase server, see playwright.config.js.
 import { expect, test } from "@playwright/test";
 import {
-  acceptDialogs, createPaste, createUsers, expectDone, expectList, login, OWNER_PASSWORD, revoke, share, start,
+  acceptDialogs, createPaste, createUsers, expectDone, expectList, login, OWNER_PASSWORD, revoke, setMembership, share, start,
 } from "./helpers.js";
 
 test("revoking locks an account out, and the pastes can be shared again", async ({ page, browser }) => {
@@ -107,4 +107,54 @@ test("existing data is not shared by accident", async ({ page }) => {
   await expect(page.getByRole("status")).toHaveText("Nothing was shared.", { timeout: 15_000 });
   await login(page, other);
   await expect(page.getByRole("alert")).toContainText("This account has no access to a pastebin.");
+});
+
+test("a dishonest server cannot pass off another collection as the requested one", async ({ page }) => {
+  test.slow();
+  const [owner, calendarApp, app] = createUsers("owner", "calendar", "app");
+  const lists = /\/collection\/list_multi\//;
+  // Types are encrypted, but the server can tell that requests are for the same one
+  let calendarRequest;
+  await page.context().route(lists, (route) => {
+    calendarRequest ??= route.request().postDataBuffer(); // The first one is from the main account
+    return route.continue();
+  });
+  await share(page, owner, calendarApp, { type: "somebody.calendar", name: "Calendar" });
+  await expectDone(page);
+  await page.context().unroute(lists);
+
+  let invited = false;
+  page.on("request", (request) => { invited ||= /\/invitation\/outgoing\/$/.test(request.url()); });
+  const dialogs = acceptDialogs(page);
+  await page.context().route(lists, (route) => route.continue({ postData: calendarRequest }));
+  await share(page, owner, app);
+  await expect(page.getByRole("alert")).toContainText("a collection of another type", { timeout: 15_000 });
+  expect(dialogs).toEqual([]);
+  expect(invited).toBe(false);
+});
+
+test("only the confirmed collection is shared", async ({ page }) => {
+  test.slow();
+  const [owner, app, second, other] = createUsers("owner", "app", "second", "other");
+  await share(page, owner, app, { name: "First" });
+  await expectDone(page);
+  // Hide the first collection, to get a second one of the same type
+  setMembership(owner, 0, false);
+  await share(page, owner, second, { name: "Second" });
+  await expectDone(page);
+  setMembership(owner, 0, true);
+  setMembership(owner, 1, false);
+
+  // The server replaces the collection while the user is looking at the question
+  const questions = [];
+  page.on("dialog", (dialog) => {
+    questions.push(dialog.message());
+    if (questions.length > 1) return dialog.dismiss();
+    setMembership(owner, 0, false);
+    setMembership(owner, 1, true);
+    return dialog.accept();
+  });
+  await share(page, owner, other);
+  await expect(page.getByRole("status")).toHaveText("Nothing was shared.", { timeout: 15_000 });
+  expect(questions).toEqual([expect.stringContaining('"First"'), expect.stringContaining('"Second"')]);
 });

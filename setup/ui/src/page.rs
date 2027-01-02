@@ -133,7 +133,7 @@ fn ShareForm() -> impl IntoView {
             name: trimmed(name),
         };
         let username = app_login.username.clone();
-        let request = move |confirmed| Request::Share {
+        let request = move |confirmed: Option<String>| Request::Share {
             server: server.clone(),
             owner: owner_login.clone(),
             app: app_login.clone(),
@@ -141,17 +141,20 @@ fn ShareForm() -> impl IntoView {
             confirmed,
         };
         async move {
-            let response = backend::call(request(false)).await;
-            if let Response::NeedsConfirmation { existing_name } =
-                response.map_err(|x| x.message)?
+            let mut confirmed = None;
+            // Asks again if there suddenly is another collection
+            while let Response::NeedsConfirmation { uid, name } =
+                backend::call(request(confirmed.take()))
+                    .await
+                    .map_err(|x| x.message)?
             {
                 let question = format!(
-                    "Your main account already has a collection of this type, named \"{existing_name}\". Give {username} access to it and everything in it?"
+                    "Your main account already has a collection of this type, named \"{name}\". Give {username} access to it and everything in it?"
                 );
                 if window().confirm_with_message(&question) != Ok(true) {
                     return Ok("Nothing was shared.".into());
                 }
-                backend::call(request(true)).await.map_err(|x| x.message)?;
+                confirmed = Some(uid);
             }
             owner.clear();
             app.clear();

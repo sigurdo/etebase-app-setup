@@ -20,7 +20,7 @@ fn respond(request: Request) -> Result<Response> {
             app,
             collection,
             confirmed,
-        } => setup::share(&server, &owner, &app, &collection, confirmed),
+        } => setup::share(&server, &owner, &app, &collection, confirmed.as_deref()),
         Request::Revoke {
             server,
             owner,

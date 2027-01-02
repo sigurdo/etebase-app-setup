@@ -6,13 +6,13 @@ use shared_protocol::Login;
 #[derive(Serialize, Deserialize)]
 pub enum Request {
     /// Creates a collection in the owner's account if needed, and gives the app's account access.
-    /// An existing collection is only shared if that is `confirmed`, as it can have data in it.
+    /// An existing collection can have data in it, so it is only shared if `confirmed` is its UID.
     Share {
         server: String,
         owner: Login,
         app: Login,
         collection: NewCollection,
-        confirmed: bool,
+        confirmed: Option<String>,
     },
     /// Takes away an account's access to the owner's collections of a type
     Revoke {
@@ -32,7 +32,8 @@ pub enum Response {
     Done,
     /// For [`Request::Share`]: nothing was shared, as there already is a collection of this type
     NeedsConfirmation {
-        existing_name: String,
+        uid: String,
+        name: String,
     },
 }
 

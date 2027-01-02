@@ -7,19 +7,40 @@ export const OWNER_PASSWORD = "correct horse battery staple";
 export const APP_PASSWORD = "a different password";
 export const TYPE = "etebase-app-setup.pastebin";
 
+/** Runs Python code on the server, with `args` as a variable */
+function runOnServer(code, args) {
+  execFileSync(".venv/bin/python", ["manage.py", "shell", "-c", `
+import json, os
+args = json.loads(os.environ["ARGS"])
+${code}
+`], { cwd: ".etebase-server", env: { ...process.env, ARGS: JSON.stringify(args) } });
+}
+
 /**
  * Creates accounts on the server, without going through Etebase's signup. Like accounts from a
  * dashboard, they get their keys at the first login.
  */
 export function createUsers(...names) {
   const usernames = names.map((name) => `${name}-${randomUUID().slice(0, 8)}`);
-  execFileSync(".venv/bin/python", ["manage.py", "shell", "-c", `
-import json, os
+  runOnServer(`
 from django.contrib.auth import get_user_model
-for name in json.loads(os.environ["USERNAMES"]):
+for name in args:
     get_user_model().objects.create_user(name, name + "@example.com")
-`], { cwd: ".etebase-server", env: { ...process.env, USERNAMES: JSON.stringify(usernames) } });
+`, usernames);
   return usernames;
+}
+
+/** Hides the collection that a user created as number `index` from them, or shows it again */
+export function setMembership(username, index, visible) {
+  runOnServer(`
+from django.contrib.auth import get_user_model
+from etebase_server.django.models import Collection, CollectionMember
+username, index, visible = args
+user = get_user_model().objects.get(username=username)
+collection = Collection.objects.filter(owner=user).order_by("id")[index]
+# Access level 1: the owner
+CollectionMember.objects.filter(collection=collection, accessLevel=1).update(user=user if visible else None)
+`, [username, index, visible]);
 }
 
 async function fillSetup(form, fields) {

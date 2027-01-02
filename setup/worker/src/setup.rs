@@ -27,7 +27,7 @@ pub fn share(
     owner: &Login,
     app: &Login,
     collection: &NewCollection,
-    confirmed: bool,
+    confirmed: Option<&str>,
 ) -> Result<Response> {
     check_type(&collection.collection_type)?;
     progress("Logging in to the app account…");
@@ -43,12 +43,21 @@ pub fn share(
 
             progress("Looking for the collection…");
             let existing = owned_collections(owner_account, &collection.collection_type)?;
-            let collection = match existing.into_iter().next() {
-                Some(existing) if confirmed => existing,
+            let chosen = existing
+                .iter()
+                .find(|x| Some(x.uid()) == confirmed)
+                .or(existing.first());
+            let collection = match chosen {
                 Some(existing) => {
-                    return Ok(Response::NeedsConfirmation {
-                        existing_name: existing.meta()?.name().unwrap_or_default().to_string(),
-                    })
+                    // This also fails if the server put the UID on another collection
+                    let meta = existing.meta()?;
+                    if Some(existing.uid()) != confirmed {
+                        return Ok(Response::NeedsConfirmation {
+                            uid: existing.uid().to_string(),
+                            name: meta.name().unwrap_or_default().to_string(),
+                        });
+                    }
+                    existing.clone()
                 }
                 None => {
                     progress("Creating the collection…");
